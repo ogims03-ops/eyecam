@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>문제 읽어주는 카메라</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 분명한 도구. 시각장애인·저시력 사용자가 손끝과 귀로 쓰는 화면
+   IDEA: 카메라 셔터 — 화면 한가운데 거대한 버튼 하나가 곧 기능
+   PICTURE: 화면 절반을 차지하는 둥근 셔터 버튼
+   COLOUR and TYPE: 흰 바탕·짙은 잉크·선명한 파랑 하나 / Noto Sans KR 굵게, 큰 글씨
+   LAYOUT: 한 열. 모드 → 셔터 → 다시 듣기·멈춤 → 기록 → 노트 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1216);--ink:light-dark(#111418,#f2f4f6);--mute:light-dark(#4a535c,#a9b3bc);
+--line:light-dark(#d5dbe1,#2a333b);--acc:light-dark(#0b57d0,#7fb2ff);--acc-ink:light-dark(#ffffff,#081321);--panel:light-dark(#f3f6f9,#161c22);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,16px) 48px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.1;margin:0 0 6px;font-weight:900;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 20px}
+fieldset{border:0;padding:0;margin:0 0 18px}
+legend{font-weight:700;margin-bottom:8px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.modes label{display:flex;align-items:center;justify-content:center;text-align:center;min-height:56px;padding:8px;border:2px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer}
+.modes input{position:absolute;opacity:0;pointer-events:none}
+.modes input:checked+span{color:var(--acc)}
+.modes label:has(input:checked){border-color:var(--acc);background:var(--panel)}
+.modes label:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.shutter-wrap{display:grid;place-items:center;padding:12px 0 18px}
+#shutter{width:min(78vw,300px);aspect-ratio:1;border-radius:50%;border:10px solid var(--panel);outline:4px solid var(--acc);outline-offset:-4px;
+background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--acc) 70%,#fff) 0,var(--acc) 55%,color-mix(in srgb,var(--acc) 70%,#000) 100%);
+color:var(--acc-ink);font:900 clamp(26px,7vw,36px)/1.2 "Noto Sans KR",sans-serif;cursor:pointer;box-shadow:0 14px 30px color-mix(in srgb,var(--acc) 35%,transparent);transition:transform .12s}
+#shutter:active{transform:scale(.97)}
+#shutter[disabled]{filter:grayscale(.7);opacity:.7}
+#shutter small{display:block;font-size:17px;font-weight:700;opacity:.9;margin-top:4px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+button.b{min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:700 18px "Noto Sans KR",sans-serif;cursor:pointer;padding:8px 12px}
+button.b:focus-visible,#shutter:focus-visible{outline:4px solid var(--warn);outline-offset:3px}
+.toggle{display:flex;gap:12px;align-items:center;min-height:52px;font-weight:700}
+.toggle input{width:26px;height:26px;accent-color:var(--acc)}
+#status{min-height:1.6em;color:var(--mute);margin:8px 0 14px}
+#status.err{color:var(--warn)}
+#answer{white-space:pre-wrap;background:var(--panel);border-radius:14px;padding:16px;font-size:19px;min-height:72px;margin:0 0 18px}
+#preview{display:none;width:100%;max-height:220px;object-fit:contain;border-radius:12px;border:1px solid var(--line);margin-bottom:14px}
+h2{font-size:20px;margin:26px 0 10px}
+ol.list{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+ol.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+ol.list li span{overflow-wrap:anywhere}
+ol.list button{flex:none;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 15px "Noto Sans KR",sans-serif;padding:6px 12px;cursor:pointer}
+details{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}
+summary{font-weight:700;cursor:pointer;min-height:36px}
+select,input[type=file]{font-size:16px;width:100%;min-height:48px;margin:6px 0 10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
+.note{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){#shutter{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>문제 읽어주는 카메라</h1>
+  <p class="sub">버튼을 누르고 폰 카메라로 문제집을 찍으면, 정답과 풀이를 소리로 읽어 줘요.</p>
+
+  <fieldset>
+    <legend>무엇을 들을까요</legend>
+    <div class="modes" role="radiogroup">
+      <label><input type="radio" name="mode" value="answer"><span>정답만</span></label>
+      <label><input type="radio" name="mode" value="short" checked><span>정답과 짧은 이유</span></label>
+      <label><input type="radio" name="mode" value="explain"><span>자세한 해설</span></label>
+    </div>
+  </fieldset>
+
+  <div class="shutter-wrap">
+    <button id="shutter" type="button" aria-describedby="status">문제 찍기<small>카메라가 열려요</small></button>
+  </div>
+  <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+
+  <p id="status" aria-live="off">준비됐어요.</p>
+
+  <div class="row">
+    <button class="b" id="again" type="button">방금 내용 다시 듣기</button>
+    <button class="b" id="stop" type="button">읽기 멈추기</button>
+  </div>
+  <label class="toggle"><input type="checkbox" id="skip" checked> 이미 읽은 문제는 건너뛰기</label>
+  <div class="row">
+    <button class="b" id="reset" type="button">읽은 문제 기록 지우기</button>
+    <button class="b" id="slower" type="button">읽는 속도: 보통</button>
+  </div>
+
+  <img id="preview" alt="방금 찍은 사진">
+  <h2>방금 들은 내용</h2>
+  <div id="answer">아직 없어요.</div>
+
+  <h2>읽은 문제</h2>
+  <ol class="list" id="readlist"></ol>
+  <p class="note" id="readempty">아직 읽은 문제가 없어요.</p>
+
+  <details>
+    <summary>필기 노트 (선택)</summary>
+    <p class="note">텍스트 파일(.txt)을 올리면 해설할 때 노트의 개념과 용어로 설명해요. 첫 줄은 제목으로 쓰여요. 노트는 이 폰의 브라우저에만 저장돼요.</p>
+    <label for="noteFile">노트 올리기</label>
+    <input id="noteFile" type="file" accept=".txt,text/plain" multiple>
+    <label for="noteSel">사용할 노트</label>
+    <select id="noteSel"></select>
+    <ol class="list" id="notelist"></ol>
+  </details>
+
+  <details>
+    <summary>잘 찍는 요령</summary>
+    <p class="note">문제집에서 20~30cm 떨어져서, 문제 2~3개가 화면에 들어오게 찍어 주세요. 밝은 곳에서, 종이에 빛이 반사되지 않게 하면 더 잘 읽어요. 갤럭시는 카메라 설정의 '음성 명령'을 켜면 "촬영"이라고 말해서 찍을 수 있어요.</p>
+  </details>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const statusEl = $('status'), answerEl = $('answer');
+let sample = null, tts = null, busy = false, lastText = '', pendingAction = null;
+const RATES = [[1,'보통'],[0.8,'느리게'],[1.25,'빠르게']];
+let rateIdx = 0;
+
+// ---------- 저장 (이 브라우저에만) ----------
+function load(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
+function save(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+let readList = load('eyecam-read', []);   // [{no, key}]
+let notes = load('eyecam-notes', []);     // [{name, title, text}]
+let noteChoice = load('eyecam-notechoice', 'auto');
+rateIdx = load('eyecam-rate', 0);
+
+function setStatus(t, err){ statusEl.textContent = t; statusEl.classList.toggle('err', !!err); }
+
+// ---------- 말하기 ----------
+function speechRate(){ return RATES[rateIdx][0]; }
+function stopSpeak(){
+  try { window.speechSynthesis && speechSynthesis.cancel(); } catch(e){}
+  try { tts && tts.stop(); } catch(e){}
+}
+function say(text){
+  stopSpeak();
+  if (!text) return Promise.resolve();
+  if ('speechSynthesis' in window) {
+    return new Promise(res => {
+      const parts = text.match(/[^.!?。\n]+[.!?。]?\s*/g) || [text];   // 긴 글이 중간에 끊기지 않도록 문장 단위로
+      const ko = speechSynthesis.getVoices().find(v => /^ko/i.test(v.lang));
+      parts.forEach((p, i) => {
+        const u = new SpeechSynthesisUtterance(p.trim());
+        u.lang = 'ko-KR'; u.rate = speechRate(); if (ko) u.voice = ko;
+        if (i === parts.length - 1) { u.onend = res; u.onerror = res; }
+        speechSynthesis.speak(u);
+      });
+    });
+  }
+  if (tts) return tts.speak(text.slice(0, 2000), { rate: speechRate() }).catch(() => {});
+  return Promise.resolve();
+}
+
+// ---------- 사진 준비 (회전 보정 + 크기 맞춤) ----------
+async function prepImage(file){
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch(e){ bmp = await createImageBitmap(file); }
+  let W = bmp.width, H = bmp.height;
+  const s = Math.min(1, 2576 / Math.max(W, H));
+  W = Math.round(W * s); H = Math.round(H * s);
+  while (Math.ceil(W / 28) * Math.ceil(H / 28) > 4700) { W = Math.round(W * 0.95); H = Math.round(H * 0.95); }
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  c.getContext('2d').drawImage(bmp, 0, 0, W, H);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+}
+
+// ---------- 프롬프트 ----------
+const MODE_TEXT = {
+  answer: "각 문제마다 풀이 없이 정답만 한 문장으로 말하세요. 예: '3번, 정답은 2번 사십오예요.'",
+  short: "각 문제마다 정답과 한두 문장의 핵심 이유를 말하세요. 예: '3번, 정답은 2번이에요. 근의 공식에 넣으면 엑스가 오가 나오기 때문이에요.'",
+  explain: "각 문제마다 먼저 문제를 한 번 읽어 주고, 무엇을 묻는지 한 문장으로 말한 뒤, '첫째', '둘째'처럼 단계별로 풀이하고 마지막에 정답을 말하세요. 한 문제는 소리 내어 1분 안에 끝나게 하세요."
+};
+const RULES =
+ "당신은 시각장애인 학습자가 혼자 문제집을 공부하도록 돕는 선생님입니다. speech는 스마트폰 음성으로 그대로 읽힙니다.\n" +
+ "- 숫자와 수식은 소리 내어 읽는 한국어로 쓰세요. 예: x² → 엑스 제곱, 1/2 → 이분의 일, √3 → 루트 삼, -5 → 마이너스 오, 1,000,000 → 백만.\n" +
+ "- 수식 기호, 마크다운, 글머리표, LaTeX, 이모지는 쓰지 마세요.\n" +
+ "- 객관식이면 보기 번호와 그 보기의 내용을 함께 말하세요.\n" +
+ "- 글씨가 작거나 연하거나 사진이 돌아가 있어도 최대한 읽으세요. 애매한 글자는 가장 그럴듯하게 읽고 어떻게 읽었는지 짧게 말하세요.\n" +
+ "- 답에 자신이 없으면 '확실하지 않지만'으로 시작하세요.\n" +
+ "- 학생의 필기 노트가 주어지면 이유와 풀이를 노트의 개념과 용어로 설명하세요. 노트에 없는 방법이면 '노트에는 없지만'이라고 밝히세요.\n";
+
+function buildPrompt(mode, note){
+  let p = RULES + "\n할 일: " + MODE_TEXT[mode] + "\n\n";
+  if ($('skip').checked && readList.length) {
+    p += "<이미 읽은 문제>\n" + readList.map(r => r.no + "|" + r.key).join("\n") + "\n</이미 읽은 문제>\n" +
+         "위 목록에 있는 문제는 건너뛰세요. 같은 번호라도 첫 문장이 다르면 다른 문제입니다(단원마다 번호가 다시 시작될 수 있음).\n\n";
+  }
+  if (note) p += "<필기노트 제목=\"" + note.title.replace(/"/g, "'") + "\">\n" + note.text.slice(0, 120000) + "\n</필기노트>\n\n";
+  p += "사진 속 문제를 번호 순서대로 처리하고, 아래 JSON 하나만 출력하세요. 다른 말은 쓰지 마세요.\n" +
+   "{\"items\":[{\"no\":\"문제 번호\",\"key\":\"문제 첫 문장의 앞 열 글자 정도\",\"speech\":\"이 문제에 대해 읽어 줄 말\"}]," +
+   "\"skipped\":[\"이미 읽어서 건너뛴 번호\"],\"unreadable\":[\"흐리거나 잘려서 읽지 못한 번호\"]," +
+   "\"retake\":\"문제가 하나도 안 보이거나 읽을 수 없을 때만, 어떻게 다시 찍으면 되는지 한 문장. 아니면 빈 문자열\"}";
+  return p;
+}
+
+// ---------- 노트 ----------
+function renderNotes(){
+  const sel = $('noteSel');
+  sel.innerHTML = '';
+  const opts = [['auto','자동으로 고르기'],['none','노트 쓰지 않기']].concat(notes.map((n, i) => [String(i), n.title]));
+  for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+  if (![...sel.options].some(o => o.value === noteChoice)) noteChoice = 'auto';
+  sel.value = noteChoice;
+  const ol = $('notelist'); ol.innerHTML = '';
+  notes.forEach((n, i) => {
+    const li = document.createElement('li');
+    const sp = document.createElement('span'); sp.textContent = n.title + ' (' + Math.round(n.text.length / 1000) + '천 자)';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '삭제'; b.setAttribute('aria-label', n.title + ' 노트 삭제');
+    b.onclick = () => { notes.splice(i, 1); save('eyecam-notes', notes); renderNotes(); };
+    li.append(sp, b); ol.appendChild(li);
+  });
+}
+$('noteSel').onchange = e => { noteChoice = e.target.value; save('eyecam-notechoice', noteChoice); };
+$('noteFile').onchange = async e => {
+  for (const f of e.target.files) {
+    const text = await f.text();
+    const first = (text.split('\n')[0] || '').replace(/^﻿?#*\s*/, '').trim();
+    notes.push({ name: f.name, title: first && first.length < 80 ? first : f.name.replace(/\.txt$/i, ''), text });
+  }
+  save('eyecam-notes', notes); renderNotes(); e.target.value = '';
+  setStatus('노트를 올렸어요.');
+};
+
+async function pickNote(img){
+  if (noteChoice === 'none' || !notes.length) return null;
+  if (noteChoice !== 'auto') return notes[+noteChoice] || null;
+  if (notes.length === 1) return notes[0];
+  const list = notes.map((n, i) => (i + 1) + ". " + n.title + " / " + n.text.slice(0, 200).replace(/\s+/g, ' ')).join("\n");
+  try {
+    const r = await sample("사진 속 문제를 푸는 데 가장 도움이 되는 노트 번호 하나만 숫자로 답하세요. 맞는 노트가 없으면 0.\n" + list,
+                           { images: [img], modelTier: 'quick', cache: false });
+    const k = parseInt(r.text, 10);
+    return k > 0 && k <= notes.length ? notes[k - 1] : null;
+  } catch(e){ return null; }
+}
+
+// ---------- 읽은 문제 기록 ----------
+function renderRead(){
+  const ol = $('readlist'); ol.innerHTML = '';
+  readList.slice().reverse().forEach(r => {
+    const li = document.createElement('li');
+    const sp = document.createElement('span'); sp.textContent = r.no + '번 · ' + r.key;
+    li.appendChild(sp); ol.appendChild(li);
+  });
+  $('readempty').style.display = readList.length ? 'none' : '';
+}
+
+// ---------- 찍고 묻기 ----------
+async function handlePhoto(file){
+  if (!sample) { setStatus('이 화면에서는 AI에 연결할 수 없어요. claude.ai 사이트나 Claude 앱에서 열어 주세요.', true); say('AI에 연결할 수 없어요.'); return; }
+  busy = true; $('shutter').disabled = true;
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  try {
+    setStatus('사진을 준비하는 중...'); say('사진을 분석하고 있어요.');
+    const img = await prepImage(file);
+    $('preview').src = URL.createObjectURL(img); $('preview').style.display = 'block';
+    const note = await pickNote(img);
+    if (note) setStatus(note.title + ' 노트로 분석하는 중...'); else setStatus('분석하는 중...');
+    const r = await sample(buildPrompt(mode, note), { images: [img], model: 'claude-sonnet-5-5', cache: false });
+    const m = r.text.match(/\{[\s\S]*\}/);
+    let data;
+    try { data = JSON.parse(m ? m[0] : r.text); } catch(e){ data = { items: [{ no: '', key: '', speech: r.text }] }; }
+    const items = (data.items || []).filter(it => it && it.speech);
+    let speech = (note && noteChoice === 'auto' ? note.title + ' 노트로 설명할게요. ' : '') + items.map(it => it.speech).join(' ');
+    if ((data.unreadable || []).length) speech += ' ' + data.unreadable.join(', ') + '번은 흐리거나 잘려서 읽지 못했어요.';
+    if (!items.length) {
+      if ((data.skipped || []).length) speech = '보이는 문제는 이미 읽었어요. 다음 문제를 찍어 주세요.';
+      else speech = data.retake || '문제를 찾지 못했어요. 문제집을 20센티미터쯤 앞에 두고 다시 찍어 주세요.';
+    }
+    for (const it of items) if (it.no) readList.push({ no: String(it.no), key: String(it.key || '').slice(0, 30) });
+    while (readList.length > 60) readList.shift();
+    save('eyecam-read', readList); renderRead();
+    lastText = speech.trim(); answerEl.textContent = lastText;
+    setStatus('읽는 중...');
+    await say(lastText);
+    setStatus('다음 문제를 찍으려면 큰 버튼을 누르세요.');
+  } catch(e) {
+    const msg = e && e.code === 'rate_limited' ? '요청이 많아요. 잠시 후 다시 찍어 주세요.'
+              : e && e.code === 'not_granted' ? 'AI 사용이 허락되지 않았어요. 화면의 허락 창에서 허용해 주세요.'
+              : '분석하지 못했어요. 다시 찍어 주세요.';
+    setStatus(msg, true); say(msg);
+  } finally { busy = false; $('shutter').disabled = false; }
+}
+
+$('shutter').onclick = () => { if (busy) return; stopSpeak(); $('cam').click(); };
+$('cam').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) handlePhoto(f); };
+$('again').onclick = () => say(lastText || '아직 읽은 내용이 없어요.');
+$('stop').onclick = () => { stopSpeak(); setStatus('멈췄어요.'); };
+$('reset').onclick = () => { readList = []; save('eyecam-read', readList); renderRead(); say('읽은 문제 기록을 지웠어요.'); setStatus('기록을 지웠어요.'); };
+function showRate(){ $('slower').textContent = '읽는 속도: ' + RATES[rateIdx][1]; }
+$('slower').onclick = () => { rateIdx = (rateIdx + 1) % RATES.length; save('eyecam-rate', rateIdx); showRate(); say('읽는 속도를 ' + RATES[rateIdx][1] + ' 바꿨어요.'); };
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
+
+renderNotes(); renderRead(); showRate();
+
+if (window.claude && claude.use) {
+  claude.use('sample').then(s => { sample = s; if (!s) setStatus('이 화면에서는 AI를 쓸 수 없어요. claude.ai에서 열어 주세요.', true); });
+  claude.use('tts').then(t => { tts = t; });
+} else {
+  setStatus('Claude 안에서 열어야 AI를 쓸 수 있어요.', true);
+}
+}
+</script>
+</body>
+</html>
